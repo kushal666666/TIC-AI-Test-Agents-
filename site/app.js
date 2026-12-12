@@ -47,7 +47,8 @@
     del: function (k) { try { localStorage.removeItem("aibt_" + k); } catch (e) {} }
   };
   var state = {
-    key: sessionStorage.getItem("aibt_key") || store.get("key") || "",
+    key: "",
+    user: null,
     model: store.get("model") || "",
     profile: {},
     agent: null,
@@ -57,15 +58,15 @@
     abort: null,
     models: []
   };
-  try { state.profile = JSON.parse(store.get("profile") || "{}"); } catch (e) { state.profile = {}; }
-  try { state.chats = JSON.parse(store.get("chats") || "{}"); } catch (e) { state.chats = {}; }
+  function chatsKey() { return "chats:" + (state.user ? state.user.email : ""); }
+  function loadChats() { try { state.chats = JSON.parse(store.get(chatsKey()) || "{}"); } catch (e) { state.chats = {}; } }
 
   function saveChats() {
     var slim = {};
     Object.keys(state.chats).forEach(function (k) {
       slim[k] = state.chats[k].slice(-30).map(function (m) { return { role: m.role, content: typeof m.content === "string" ? m.content : m.display || "[image]", display: m.display }; });
     });
-    store.set("chats", JSON.stringify(slim));
+    store.set(chatsKey(), JSON.stringify(slim));
   }
 
   // ---------- safe markdown ----------
@@ -116,11 +117,16 @@
   }
 
   // ---------- views ----------
-  var views = ["viewSetup", "viewProfile", "viewChat"];
+  var views = ["viewLogin", "viewChange", "viewSetup", "viewProfile", "viewChat", "viewAdmin"];
   function show(v) { views.forEach(function (x) { $(x).classList.toggle("hidden", x !== v); }); renderNav(v); }
   function renderNav(v) {
     var nav = $("nav"); nav.innerHTML = "";
-    if (!state.key) return;
+    if (!state.user || state.user.mustChange) return;
+    if (state.user.role === "admin") {
+      var ad = document.createElement("button"); ad.textContent = "🛠 Admin";
+      if (v === "viewAdmin") ad.className = "active";
+      ad.onclick = function () { openAdmin(); }; nav.appendChild(ad);
+    }
     var p = document.createElement("button"); p.textContent = "📝 Profile";
     if (v === "viewProfile") p.className = "active";
     p.onclick = function () { show("viewProfile"); }; nav.appendChild(p);
@@ -131,23 +137,119 @@
     });
   }
 
-  // ---------- setup ----------
-  function setKey(k, remember) {
-    state.key = k.trim();
-    sessionStorage.setItem("aibt_key", state.key);
-    if (remember) store.set("key", state.key); else store.del("key");
+  // ---------- api + auth ----------
+  async function api(method, path, body) {
+    var res = await fetch(path, {
+      method: method, credentials: "same-origin",
+      headers: { "Content-Type": "application/json", "X-Tic": "1" },
+      body: body ? JSON.stringify(body) : undefined
+    });
+    var data = {}; try { data = await res.json(); } catch (e) {}
+    if (!res.ok) { var err = new Error(data.error || ("Error " + res.status)); err.status = res.status; throw err; }
+    return data;
   }
-  $("btnSaveKey").onclick = function () {
-    var k = $("keyInput").value.trim(), st = $("keyStatus");
-    if (!/^gsk_[A-Za-z0-9]{20,}$/.test(k)) { st.textContent = "Key correct ga ledu. 'gsk_' tho start avvali."; st.className = "status err"; return; }
-    setKey(k, $("rememberKey").checked);
-    $("keyInput").value = "";
-    st.textContent = ""; st.className = "status";
-    loadModels(true);
-    show(hasProfile() ? "viewChat" : "viewProfile");
-    if (hasProfile()) openAgent(AGENTS[0].id);
-  };
+  function say(id, msg, cls) { var e = $(id); e.textContent = msg || ""; e.className = "status" + (cls ? " " + cls : ""); }
   function hasProfile() { return !!(state.profile["Business name"] && state.profile["What we sell"]); }
+
+  async function afterLogin(me) {
+    state.user = { email: me.email, role: me.role, mustChange: !!me.mustChange };
+    state.profile = me.profile || {};
+    loadChats(); buildProfileForm();
+    if (state.user.mustChange) { show("viewChange"); return; }
+    state.key = "";
+    if (me.hasKey) { try { state.key = (await api("GET", "/api/key")).key || ""; } catch (e) {} }
+    if (!state.key) { show("viewSetup"); return; }
+    loadModels(!state.model);
+    if (hasProfile()) openAgent(AGENTS[0].id); else show("viewProfile");
+  }
+  $("btnLogin").onclick = async function () {
+    say("loginStatus", "Checking...");
+    try {
+      await api("POST", "/api/login", { email: $("loginEmail").value, password: $("loginPass").value });
+      $("loginPass").value = ""; say("loginStatus", "");
+      await afterLogin(await api("GET", "/api/me"));
+    } catch (e) { say("loginStatus", e.message, "err"); }
+  };
+  $("loginPass").addEventListener("keydown", function (e) { if (e.key === "Enter") $("btnLogin").click(); });
+  $("btnChangePw").onclick = async function () {
+    if ($("pwNew").value !== $("pwNew2").value) { say("pwStatus", "Rendu passwords match avvaledu.", "err"); return; }
+    try {
+      await api("POST", "/api/password", { current: $("pwCur").value, next: $("pwNew").value });
+      ["pwCur", "pwNew", "pwNew2"].forEach(function (i) { $(i).value = ""; });
+      say("pwStatus", "");
+      await afterLogin(await api("GET", "/api/me"));
+    } catch (e) { say("pwStatus", e.message, "err"); }
+  };
+  async function logout() {
+    try { await api("POST", "/api/logout"); } catch (e) {}
+    state.user = null; state.key = ""; state.profile = {}; state.chats = {}; state.agent = null; state.models = [];
+    if ($("dlgSettings").open) $("dlgSettings").close();
+    show("viewLogin");
+  }
+  $("btnSaveKey").onclick = async function () {
+    var k = $("keyInput").value.trim();
+    if (!/^gsk_[A-Za-z0-9]{20,}$/.test(k)) { say("keyStatus", "Key correct ga ledu. 'gsk_' tho start avvali.", "err"); return; }
+    try {
+      await api("PUT", "/api/key", { key: k });
+      state.key = k; $("keyInput").value = ""; say("keyStatus", "");
+      loadModels(true);
+      if (hasProfile()) openAgent(AGENTS[0].id); else show("viewProfile");
+    } catch (e) { say("keyStatus", e.message, "err"); }
+  };
+
+  // ---------- admin ----------
+  function fmtDate(d) { return d ? new Date(d).toLocaleString() : "-"; }
+  async function openAdmin() {
+    show("viewAdmin"); await refreshUsers();
+  }
+  async function refreshUsers() {
+    var box = $("userTable"); box.textContent = "Loading...";
+    try {
+      var d = await api("GET", "/api/admin/users");
+      box.innerHTML = "";
+      if (!d.users.length) { box.textContent = "Inka users levu."; return; }
+      var t = document.createElement("table"); t.className = "tbl";
+      var hr = t.insertRow(); ["Email", "Added", "Last login", "Status", "Profile", "Key", ""].forEach(function (x) { var th = document.createElement("th"); th.textContent = x; hr.appendChild(th); });
+      d.users.forEach(function (u) {
+        var r = t.insertRow();
+        [u.email, fmtDate(u.added), fmtDate(u.lastLogin), u.pending ? "Password pending" : "Active", u.hasProfile ? "✔" : "-", u.hasKey ? "✔" : "-"].forEach(function (x) { r.insertCell().textContent = x; });
+        var c = r.insertCell();
+        var rs = document.createElement("button"); rs.className = "btn small"; rs.textContent = "Reset password";
+        rs.onclick = async function () {
+          if (!confirm(u.email + " ki kotha temporary password generate cheyyala?")) return;
+          try { var x = await api("POST", "/api/admin/reset", { email: u.email });
+            showResult(x.emailed ? "Reset email pampamu: " + u.email : "Email pampaledu. " + u.email + " temporary password: " + x.tempPassword + " (ippude copy cheyandi, malli chupinchadu)", !x.emailed);
+            refreshUsers(); } catch (e) { showResult(e.message, true); }
+        };
+        var rm = document.createElement("button"); rm.className = "btn small danger"; rm.textContent = "Remove";
+        rm.onclick = async function () {
+          if (!confirm(u.email + " ni remove cheste valla profile, key anni delete avutayi. Sare aa?")) return;
+          try { await api("DELETE", "/api/admin/users", { email: u.email }); refreshUsers(); } catch (e) { showResult(e.message, true); }
+        };
+        c.appendChild(rs); c.appendChild(document.createTextNode(" ")); c.appendChild(rm);
+      });
+      box.appendChild(t);
+    } catch (e) { box.textContent = e.message; }
+  }
+  function showResult(text, warn) {
+    var r = $("adminResult"); r.innerHTML = ""; var d = document.createElement("div");
+    d.className = "result" + (warn ? " warn" : ""); d.style.whiteSpace = "pre-wrap"; d.textContent = text; r.appendChild(d);
+  }
+  $("btnAddUsers").onclick = async function () {
+    say("adminStatus", "Adding...");
+    try {
+      var d = await api("POST", "/api/admin/users", { emails: $("adminEmails").value, notify: $("adminNotify").checked });
+      say("adminStatus", "");
+      var lines = [];
+      if (d.added.length) lines.push("Added: " + d.added.join(", "));
+      if (d.emailed.length) lines.push("Welcome email sent: " + d.emailed.join(", "));
+      if (d.manual.length) lines.push("Email POYINDI LEDU - ee temporary passwords manually pampandi (ippude copy cheyandi):\n" + d.manual.map(function (m) { return m.email + "  ->  " + m.tempPassword; }).join("\n"));
+      if (d.skipped.length) lines.push("Already unnaru: " + d.skipped.join(", "));
+      if (d.invalid.length) lines.push("Invalid emails: " + d.invalid.join(", "));
+      showResult(lines.join("\n\n") || "Emi add avvaledu.", d.manual.length || d.invalid.length);
+      $("adminEmails").value = ""; refreshUsers();
+    } catch (e) { say("adminStatus", e.message, "err"); }
+  };
 
   // ---------- profile ----------
   function buildProfileForm() {
@@ -173,9 +275,11 @@
   $("btnSaveProfile").onclick = function () {
     var p = readProfile(), st = $("profileStatus");
     if (!p["Business name"] || !p["What we sell"]) { st.textContent = "Business name and What we sell must fill cheyandi."; st.className = "status err"; return; }
-    state.profile = p; store.set("profile", JSON.stringify(p));
-    st.textContent = "Saved ✔"; st.className = "status ok";
-    openAgent((state.agent || AGENTS[0]).id);
+    state.profile = p;
+    api("PUT", "/api/profile", { profile: p }).then(function () {
+      st.textContent = "Saved ✔ (mee account lo save ayindi)"; st.className = "status ok";
+      openAgent((state.agent || AGENTS[0]).id);
+    }).catch(function (e) { st.textContent = e.message; st.className = "status err"; });
   };
   function profileText() {
     var keys = Object.keys(state.profile);
@@ -185,6 +289,7 @@
 
   // ---------- chat ----------
   function openAgent(id) {
+    if (!state.key) { show("viewSetup"); return; }
     state.agent = AGENTS.filter(function (a) { return a.id === id; })[0];
     var a = state.agent;
     $("agentHead").style.borderLeftColor = a.color;
@@ -372,31 +477,31 @@
   }
   $("btnSettings").onclick = function () {
     $("setKey").value = ""; $("setKey").placeholder = state.key ? "(key saved - paste new to change)" : "gsk_...";
-    $("setRemember").checked = !!store.get("key"); fillModelSelect(); $("settingsStatus").textContent = "";
+    fillModelSelect(); $("settingsStatus").textContent = "";
     $("dlgSettings").showModal();
     if (state.key && !state.models.length) loadModels(false);
   };
   $("btnRefreshModels").onclick = function () { loadModels(false); };
-  $("btnSaveSettings").onclick = function () {
+  $("btnSaveSettings").onclick = async function () {
     var k = $("setKey").value.trim();
-    if (k) { if (!/^gsk_[A-Za-z0-9]{20,}$/.test(k)) { $("settingsStatus").textContent = "Key correct ga ledu."; $("settingsStatus").className = "status err"; return; } setKey(k, $("setRemember").checked); }
-    else if (state.key) { if ($("setRemember").checked) store.set("key", state.key); else store.del("key"); }
+    if (k) {
+      if (!/^gsk_[A-Za-z0-9]{20,}$/.test(k)) { say("settingsStatus", "Key correct ga ledu.", "err"); return; }
+      try { await api("PUT", "/api/key", { key: k }); state.key = k; } catch (e) { say("settingsStatus", e.message, "err"); return; }
+    }
     state.model = $("setModel").value || state.model; store.set("model", state.model);
-    $("settingsStatus").textContent = "Saved ✔"; $("settingsStatus").className = "status ok";
-    if (!state.key) { show("viewSetup"); }
+    say("settingsStatus", "Saved ✔", "ok");
+    if (k) loadModels(false);
   };
-  $("btnClearAll").onclick = function () {
-    if (!confirm("Mee key, profile, chats anni ee device nunchi delete avutayi. Sare aa?")) return;
-    ["key", "model", "profile", "chats"].forEach(store.del); sessionStorage.removeItem("aibt_key");
-    state.key = ""; state.model = ""; state.profile = {}; state.chats = {}; state.models = [];
-    $("dlgSettings").close(); buildProfileForm(); show("viewSetup");
+  $("btnClearAll").onclick = async function () {
+    if (!confirm("Mee saved Groq key delete avutundi. Sare aa?")) return;
+    try { await api("DELETE", "/api/key"); } catch (e) {}
+    state.key = ""; state.models = []; $("dlgSettings").close(); show("viewSetup");
   };
+  $("btnLogout").onclick = logout;
 
   // ---------- init ----------
-  buildProfileForm();
-  if (!state.key) show("viewSetup");
-  else {
-    loadModels(!state.model);
-    if (hasProfile()) openAgent(AGENTS[0].id); else show("viewProfile");
-  }
+  (async function init() {
+    try { await afterLogin(await api("GET", "/api/me")); }
+    catch (e) { show("viewLogin"); }
+  })();
 })();

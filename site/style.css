@@ -60,3 +60,8 @@ dialog{border:1px solid var(--line);border-radius:14px;padding:0;max-width:520px
 dialog::backdrop{background:rgba(0,0,0,.4)}
 .dlg{padding:20px}
 .typing{color:var(--mute)}
+
+h2{font-size:17px;margin:20px 0 8px}
+.tbl{width:100%;border-collapse:collapse;font-size:14px;display:block;overflow-x:auto}.tbl th,.tbl td{border-bottom:1px solid var(--line);padding:6px 8px;text-align:left;white-space:nowrap}
+.result{background:#f1f8f4;border:1px solid #b2dfc5;border-radius:8px;padding:10px;margin-top:12px;font-size:14px}
+.result.warn{background:#fff7e6;border-color:#ffd8a8}

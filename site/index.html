@@ -3,7 +3,7 @@
 <head>
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1">
-<meta http-equiv="Content-Security-Policy" content="default-src 'self'; script-src 'self'; style-src 'self'; img-src 'self' data: blob:; connect-src https://api.groq.com; base-uri 'none'; form-action 'none'">
+<meta http-equiv="Content-Security-Policy" content="default-src 'self'; script-src 'self'; style-src 'self'; img-src 'self' data: blob:; connect-src 'self' https://api.groq.com; base-uri 'none'; form-action 'none'">
 <title>AI Business Team - Telugu Entrepreneurs</title>
 <link rel="stylesheet" href="style.css">
 </head>
@@ -18,27 +18,62 @@
 </header>
 
 <main>
-  <!-- Welcome / key setup -->
-  <section id="viewSetup" class="view">
+  <!-- Login -->
+  <section id="viewLogin" class="view">
     <div class="card narrow">
-      <h1>Namaste! 🙏 Mee AI team ni start cheddam</h1>
-      <p>4 AI department heads: Marketing, Sales, Legal, Operations. Mee Groq API key tho ivi pani chestayi.</p>
+      <h1>Namaste! 🙏 Login cheyandi</h1>
+      <p>Mee email ki access istene login avutundi. Temporary password mee email ki vachindi.</p>
+      <label class="field">Email <input type="email" id="loginEmail" autocomplete="username"></label>
+      <label class="field">Password <input type="password" id="loginPass" autocomplete="current-password"></label>
+      <div class="row"><button class="btn primary" id="btnLogin">Login →</button><span id="loginStatus" class="status"></span></div>
+    </div>
+  </section>
+
+  <!-- First login: set new password -->
+  <section id="viewChange" class="view hidden">
+    <div class="card narrow">
+      <h1>Kotha password pettandi</h1>
+      <p>First login kabatti, mee kosam kotha password set cheyyali (kanisam 8 characters).</p>
+      <label class="field">Temporary password (email lo vachindi) <input type="password" id="pwCur" autocomplete="current-password"></label>
+      <label class="field">Kotha password <input type="password" id="pwNew" autocomplete="new-password"></label>
+      <label class="field">Kotha password malli <input type="password" id="pwNew2" autocomplete="new-password"></label>
+      <div class="row"><button class="btn primary" id="btnChangePw">Save password →</button><span id="pwStatus" class="status"></span></div>
+    </div>
+  </section>
+
+  <!-- Groq key setup -->
+  <section id="viewSetup" class="view hidden">
+    <div class="card narrow">
+      <h1>Mee Groq API key add cheyandi</h1>
       <ol class="steps">
         <li>Free Groq account create cheyandi: <strong>console.groq.com</strong> → API Keys → Create API Key.</li>
         <li>Aa key ikkada paste cheyandi (starts with <code>gsk_</code>).</li>
-        <li>Mee Business Profile fill cheyandi (10 minutes, once).</li>
+        <li>Tarvata Business Profile fill cheyandi (10 minutes, once).</li>
       </ol>
       <label class="field">Groq API key
         <input type="password" id="keyInput" placeholder="gsk_..." autocomplete="off" spellcheck="false">
       </label>
-      <label class="check"><input type="checkbox" id="rememberKey"> Ee device lo key gurthupettuko (own phone/laptop lo matrame)</label>
       <div class="notice">
-        🔒 Mee key mee browser lo matrame untundi. Adi direct ga Groq ki vellutundi; manam ekkada store cheyyam. Public/shared computer lo "gurthupettuko" tick cheyyakandi. Key leak ayithe console.groq.com lo delete cheyandi.
+        🔒 Mee key encrypted ga mee account lo save avutundi, so prathi sari paste cheyyalsina avasaram ledu. Idi Groq ki call cheyyadaniki matrame vaadutam. Settings lo eppudaina delete cheyochu. Key leak ayithe console.groq.com lo kuda delete cheyandi.
       </div>
       <div class="row">
-        <button class="btn primary" id="btnSaveKey">Start →</button>
+        <button class="btn primary" id="btnSaveKey">Save &amp; start →</button>
         <span id="keyStatus" class="status"></span>
       </div>
+    </div>
+  </section>
+
+  <!-- Admin -->
+  <section id="viewAdmin" class="view hidden">
+    <div class="card">
+      <h1>Admin dashboard</h1>
+      <p>Emails add cheyandi (okati leda anni, comma / new line tho). Prathi okkariki random temporary password generate ayyi email ki veltundi; first login lo vaallu kotha password pettukuntaru.</p>
+      <label class="field">New emails <textarea id="adminEmails" rows="3" placeholder="raju@gmail.com, lakshmi@gmail.com"></textarea></label>
+      <label class="check"><input type="checkbox" id="adminNotify" checked> Welcome email (temporary password tho) pampu</label>
+      <div class="row"><button class="btn primary" id="btnAddUsers">Add users</button><span id="adminStatus" class="status"></span></div>
+      <div id="adminResult"></div>
+      <h2>Users</h2>
+      <div id="userTable"></div>
     </div>
   </section>
 
@@ -86,7 +121,6 @@
     <label class="field">Groq API key
       <input type="password" id="setKey" placeholder="gsk_..." autocomplete="off" spellcheck="false">
     </label>
-    <label class="check"><input type="checkbox" id="setRemember"> Ee device lo key gurthupettuko</label>
     <label class="field">Model
       <select id="setModel"></select>
     </label>
@@ -94,7 +128,8 @@
     <div class="row">
       <button class="btn" type="button" id="btnRefreshModels">Refresh models</button>
       <button class="btn primary" type="button" id="btnSaveSettings">Save</button>
-      <button class="btn danger" type="button" id="btnClearAll">Clear all my data</button>
+      <button class="btn danger" type="button" id="btnClearAll">Delete my saved key</button>
+      <button class="btn" type="button" id="btnLogout">Logout</button>
       <button class="btn ghost" value="cancel">Close</button>
     </div>
     <div id="settingsStatus" class="status"></div>
