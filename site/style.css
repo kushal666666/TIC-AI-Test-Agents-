@@ -32,7 +32,7 @@ html[lang="te"] body{line-height:1.85}
 html.theme-anim *{transition:background-color .25s,color .25s,border-color .25s!important}
 .hidden{display:none!important}
 ::selection{background:var(--yellow);color:var(--yellow-ink)}
-mark{background:linear-gradient(transparent 56%,var(--yellow) 56%);color:inherit;padding:0 .08em;margin:0 -.08em}
+mark{background:linear-gradient(transparent 88%,var(--yellow) 88%);color:inherit;padding:0 .04em;margin:0 -.04em}
 .sym{width:18px;height:18px;flex:none}
 
 /* type */
