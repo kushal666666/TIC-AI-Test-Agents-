@@ -1,4 +1,12 @@
-# AI Team Website v2: logins, admin dashboard, saved keys (Netlify)
+# AI Team Website v2 (Netlify)
+
+## What's new in v2
+- **Languages:** Telugu script, English and Tenglish. Switch in the header; your choice is remembered (first visit follows the browser: Telugu browsers start in Telugu, others in English). The agents also reply in the chosen language, and the chat has a "Reply in" override. Add or fix wording in `site/i18n.js`.
+- **Liquid-glass design** with a new landing page, smooth transitions and animated background. Respects "reduce motion" settings.
+- **Light / Dark / Auto theme** button in the header (Auto follows the device).
+- **Bulk add from Excel/CSV** in Admin: upload .xlsx or .csv, pick the sheet and the email column (auto-detected), preview, then add. It de-duplicates, skips invalid emails, and sends in batches of 5 with a progress bar. Old .xls files are not supported (Save As .xlsx).
+
+## v1 features: logins, admin dashboard, saved keys
 
 ## What it does
 - **Admin** (you) logs in at the site with the admin email + `ADMIN_PASSWORD`, opens the **Admin** tab and adds attendee emails (one or many).
@@ -8,7 +16,7 @@
 - Chat messages are NOT stored on the server (only in that browser).
 
 ## Files
-- `site/` - website (`index.html`, `app.js`, `agents.js`, `style.css`)
+- `site/` - website (`index.html`, `style.css`, `app.js`, `i18n.js`, `theme.js`, `xlsx.js` (Excel reader, no external library), `agents.js`)
 - `netlify/functions/api.mjs` + `lib/core.mjs` - backend (login, admin, storage, email)
 - `agents/*.md` -> `node build-agents.cjs` regenerates `site/agents.js`
 - `tests/core.test.mjs` - backend tests (`npm test`)
@@ -45,5 +53,5 @@ Generate `APP_SECRET` in PowerShell:
 - GitHub Pages cannot run the backend, so once Netlify works you can turn Pages off in the repo settings.
 
 ## Tested vs not tested
-- Tested: all backend logic (4 automated tests) and the full browser flow locally (admin login, adding a user, temporary password, forced change, key + profile saved and restored after logout/login, user blocked from admin API).
+- Tested: all backend logic and the Excel/CSV reader (8 automated tests), the Excel upload flow in a browser, light/dark and Telugu rendering, and the full login flow locally (admin login, adding a user, temporary password, forced change, key + profile saved and restored after logout/login, user blocked from admin API).
 - NOT tested: real Netlify Blobs storage, real Gmail sending, real Groq chats. Do a full run on the deployed site before the webinar.

@@ -1,24 +1,13 @@
 (function () {
   "use strict";
   var API = "https://api.groq.com/openai/v1";
-  var AGENTS = window.AGENTS;
+  var AGENTS = window.AGENTS, t = window.I18N.t;
   var $ = function (id) { return document.getElementById(id); };
 
-  var PROFILE_FIELDS = [
-    ["Business name", "text"], ["Owner name", "text"],
-    ["City / areas we serve", "text", "e.g. Vijayawada, Guntur"],
-    ["What we sell", "area", "Top 5 products / services with prices", true],
-    ["Who buys from us", "text", "Age, type of customer, B2B or B2C"],
-    ["Why customers choose us", "text", "3 reasons"],
-    ["Main competitors", "text"],
-    ["How customers reach us", "text", "Walk-in, WhatsApp, Instagram, JustDial, referrals"],
-    ["Team size", "text"], ["Monthly sales target (approx)", "text"],
-    ["Language of customers", "text", "Telugu / English / Tenglish"],
-    ["Brand tone", "text", "friendly, premium, traditional, youthful"],
-    ["Things we NEVER do or say", "area", "", true],
-    ["GST registered", "text", "Yes / No"],
-    ["Delivery, payment and return terms", "area", "In your own words", true]
-  ];
+  // ---------- constants ----------
+  // Profile keys stay in English (they are what the agents read); labels are translated by index.
+  var PROFILE_KEYS = ["Business name", "Owner name", "City / areas we serve", "What we sell", "Who buys from us", "Why customers choose us", "Main competitors", "How customers reach us", "Team size", "Monthly sales target (approx)", "Language of customers", "Brand tone", "Things we NEVER do or say", "GST registered", "Delivery, payment and return terms"];
+  var AREA = { 3: 1, 12: 1, 14: 1 };
   var EXAMPLE = {
     "Business name": "Sri Lakshmi Textiles", "Owner name": "Lakshmi Devi",
     "City / areas we serve": "Vijayawada, Benz Circle, Governorpet",
@@ -33,34 +22,34 @@
     "GST registered": "Yes",
     "Delivery, payment and return terms": "City delivery after owner confirms; exchange within 7 days with bill; no cash refund on sarees"
   };
-
+  var REPLY_LANG = {
+    te: "LANGUAGE: Reply in Telugu script (తెలుగు) unless the owner asks for another language. Keep brand names, product names and numbers in English where that is natural.",
+    en: "LANGUAGE: Reply in simple English unless the owner asks for another language.",
+    tg: "LANGUAGE: Reply in Tenglish (Telugu written in English letters) unless the owner asks for another language."
+  };
   var APP_NOTES = "\n\nAPP NOTES (this chat runs in a simple web app):\n" +
     "- You have no web search, no code execution and no file tools here. Never claim to browse, check live sources or run code. If a task needs current facts, say 'please verify' and tell the owner what to check.\n" +
     "- Files the owner attaches arrive as text inside the message. Images, if any, arrive as images.\n" +
     "- Do all arithmetic step by step and re-check totals before answering.\n" +
-    "- Write Telugu carefully and simply. If unsure of a Telugu word, use the common Tenglish word instead.";
+    "- Write Telugu carefully and simply. If unsure of a Telugu word, use the common English word instead.\n" +
+    "- Messages meant for the owner's customers must still follow the rule about using the customer's language.";
+  var ICONS = {
+    marketing: '<svg viewBox="0 0 24 24" fill="none" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="m3 11 18-5v12L3 14v-3z"/><path d="M11.6 16.8a3 3 0 1 1-5.8-1.6"/></svg>',
+    sales: '<svg viewBox="0 0 24 24" fill="none" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><polyline points="22 7 13.5 15.5 8.5 10.5 2 17"/><polyline points="16 7 22 7 22 13"/></svg>',
+    legal: '<svg viewBox="0 0 24 24" fill="none" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M12 22s8-4 8-10V5l-8-3-8 3v7c0 6 8 10 8 10z"/><polyline points="9 12 11 14 15 10"/></svg>',
+    operations: '<svg viewBox="0 0 24 24" fill="none" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><rect x="8" y="2" width="8" height="4" rx="1"/><path d="M16 4h2a2 2 0 0 1 2 2v14a2 2 0 0 1-2 2H6a2 2 0 0 1-2-2V6a2 2 0 0 1 2-2h2"/><path d="M12 11h4M12 16h4M8 11h.01M8 16h.01"/></svg>'
+  };
+  function iconTile(a) { var d = document.createElement("div"); d.className = "ico"; d.style.background = "linear-gradient(135deg," + a.color + "," + a.color + "cc)"; d.style.color = a.color; d.innerHTML = ICONS[a.id] || ""; return d; }
 
-  // ---------- storage ----------
+  // ---------- storage + state ----------
   var store = {
     get: function (k) { try { return localStorage.getItem("aibt_" + k); } catch (e) { return null; } },
     set: function (k, v) { try { localStorage.setItem("aibt_" + k, v); } catch (e) {} },
     del: function (k) { try { localStorage.removeItem("aibt_" + k); } catch (e) {} }
   };
-  var state = {
-    key: "",
-    user: null,
-    model: store.get("model") || "",
-    profile: {},
-    agent: null,
-    chats: {},
-    pending: [],
-    busy: false,
-    abort: null,
-    models: []
-  };
+  var state = { key: "", user: null, model: store.get("model") || "", reply: store.get("reply") || "auto", profile: {}, agent: null, chats: {}, pending: [], busy: false, abort: null, models: [], bulk: null, view: "viewLogin" };
   function chatsKey() { return "chats:" + (state.user ? state.user.email : ""); }
   function loadChats() { try { state.chats = JSON.parse(store.get(chatsKey()) || "{}"); } catch (e) { state.chats = {}; } }
-
   function saveChats() {
     var slim = {};
     Object.keys(state.chats).forEach(function (k) {
@@ -116,38 +105,58 @@
     return out.join("");
   }
 
-  // ---------- views ----------
+  // ---------- views + nav ----------
   var views = ["viewLogin", "viewChange", "viewSetup", "viewProfile", "viewChat", "viewAdmin"];
-  function show(v) { views.forEach(function (x) { $(x).classList.toggle("hidden", x !== v); }); renderNav(v); }
-  function renderNav(v) {
-    var nav = $("nav"); nav.innerHTML = "";
+  function show(v) {
+    state.view = v;
+    views.forEach(function (x) { $(x).classList.toggle("hidden", x !== v); });
+    $("btnSettings").classList.toggle("hidden", !state.user);
+    renderNav(); window.scrollTo(0, 0);
+    if (v === "viewLogin") observeReveal();
+  }
+  function navBtn(label, active, onclick, icon) {
+    var b = document.createElement("button"); b.type = "button";
+    if (icon) { var s = document.createElement("span"); s.innerHTML = icon; b.appendChild(s.firstChild); }
+    b.appendChild(document.createTextNode(label));
+    if (active) b.className = "active";
+    b.onclick = onclick; $("nav").appendChild(b);
+  }
+  function renderNav() {
+    $("nav").innerHTML = "";
     if (!state.user || state.user.mustChange) return;
-    if (state.user.role === "admin") {
-      var ad = document.createElement("button"); ad.textContent = "🛠 Admin";
-      if (v === "viewAdmin") ad.className = "active";
-      ad.onclick = function () { openAdmin(); }; nav.appendChild(ad);
-    }
-    var p = document.createElement("button"); p.textContent = "📝 Profile";
-    if (v === "viewProfile") p.className = "active";
-    p.onclick = function () { show("viewProfile"); }; nav.appendChild(p);
+    var v = state.view;
+    if (state.user.role === "admin") navBtn(t("nav.admin"), v === "viewAdmin", openAdmin);
+    navBtn(t("nav.profile"), v === "viewProfile", function () { show("viewProfile"); });
+    AGENTS.forEach(function (a) { navBtn(t("agent." + a.id), v === "viewChat" && state.agent && state.agent.id === a.id, function () { openAgent(a.id); }, ICONS[a.id]); });
+  }
+
+  // ---------- landing ----------
+  function renderLanding() {
+    var box = $("agentCards"); box.innerHTML = "";
     AGENTS.forEach(function (a) {
-      var b = document.createElement("button"); b.textContent = a.emoji + " " + a.short;
-      if (v === "viewChat" && state.agent && state.agent.id === a.id) b.className = "active";
-      b.onclick = function () { openAgent(a.id); }; nav.appendChild(b);
+      var c = document.createElement("div"); c.className = "tile glass";
+      c.appendChild(iconTile(a));
+      var h = document.createElement("h3"); h.textContent = t("agent." + a.id);
+      var p = document.createElement("p"); p.textContent = t("agent." + a.id + ".d");
+      c.appendChild(h); c.appendChild(p); box.appendChild(c);
     });
+  }
+  var io = null;
+  function observeReveal() {
+    var els = document.querySelectorAll(".reveal:not(.in)");
+    if (!("IntersectionObserver" in window)) { els.forEach(function (e) { e.classList.add("in"); }); return; }
+    if (!io) io = new IntersectionObserver(function (en) { en.forEach(function (x) { if (x.isIntersecting) { x.target.classList.add("in"); io.unobserve(x.target); } }); }, { threshold: 0.12 });
+    els.forEach(function (e) { io.observe(e); });
   }
 
   // ---------- api + auth ----------
   async function api(method, path, body) {
-    var res = await fetch(path, {
-      method: method, credentials: "same-origin",
-      headers: { "Content-Type": "application/json", "X-Tic": "1" },
-      body: body ? JSON.stringify(body) : undefined
-    });
+    var res = await fetch(path, { method: method, credentials: "same-origin", headers: { "Content-Type": "application/json", "X-Tic": "1" }, body: body ? JSON.stringify(body) : undefined });
     var data = {}; try { data = await res.json(); } catch (e) {}
-    if (!res.ok) { var err = new Error(data.error || ("Error " + res.status)); err.status = res.status; throw err; }
+    if (!res.ok) { var err = new Error(data.error || ("Error " + res.status)); err.status = res.status; err.code = data.code; throw err; }
     return data;
   }
+  function errText(e) { var k = "err." + e.code; var s = e.code ? t(k) : k; return s !== k ? s : t("err.generic", { m: e.message }); }
   function say(id, msg, cls) { var e = $(id); e.textContent = msg || ""; e.className = "status" + (cls ? " " + cls : ""); }
   function hasProfile() { return !!(state.profile["Business name"] && state.profile["What we sell"]); }
 
@@ -163,150 +172,242 @@
     if (hasProfile()) openAgent(AGENTS[0].id); else show("viewProfile");
   }
   $("btnLogin").onclick = async function () {
-    say("loginStatus", "Checking...");
+    say("loginStatus", t("login.checking"));
     try {
       await api("POST", "/api/login", { email: $("loginEmail").value, password: $("loginPass").value });
       $("loginPass").value = ""; say("loginStatus", "");
       await afterLogin(await api("GET", "/api/me"));
-    } catch (e) { say("loginStatus", e.message, "err"); }
+    } catch (e) { say("loginStatus", errText(e), "err"); }
   };
   $("loginPass").addEventListener("keydown", function (e) { if (e.key === "Enter") $("btnLogin").click(); });
   $("btnChangePw").onclick = async function () {
-    if ($("pwNew").value !== $("pwNew2").value) { say("pwStatus", "Rendu passwords match avvaledu.", "err"); return; }
+    if ($("pwNew").value !== $("pwNew2").value) { say("pwStatus", t("change.mismatch"), "err"); return; }
     try {
       await api("POST", "/api/password", { current: $("pwCur").value, next: $("pwNew").value });
       ["pwCur", "pwNew", "pwNew2"].forEach(function (i) { $(i).value = ""; });
       say("pwStatus", "");
       await afterLogin(await api("GET", "/api/me"));
-    } catch (e) { say("pwStatus", e.message, "err"); }
+    } catch (e) { say("pwStatus", errText(e), "err"); }
   };
   async function logout() {
     try { await api("POST", "/api/logout"); } catch (e) {}
-    state.user = null; state.key = ""; state.profile = {}; state.chats = {}; state.agent = null; state.models = [];
+    state.user = null; state.key = ""; state.profile = {}; state.chats = {}; state.agent = null; state.models = []; state.bulk = null;
     if ($("dlgSettings").open) $("dlgSettings").close();
     show("viewLogin");
   }
   $("btnSaveKey").onclick = async function () {
     var k = $("keyInput").value.trim();
-    if (!/^gsk_[A-Za-z0-9]{20,}$/.test(k)) { say("keyStatus", "Key correct ga ledu. 'gsk_' tho start avvali.", "err"); return; }
+    if (!/^gsk_[A-Za-z0-9]{20,}$/.test(k)) { say("keyStatus", t("err.bad_key"), "err"); return; }
     try {
       await api("PUT", "/api/key", { key: k });
       state.key = k; $("keyInput").value = ""; say("keyStatus", "");
       loadModels(true);
       if (hasProfile()) openAgent(AGENTS[0].id); else show("viewProfile");
-    } catch (e) { say("keyStatus", e.message, "err"); }
+    } catch (e) { say("keyStatus", errText(e), "err"); }
   };
 
   // ---------- admin ----------
   function fmtDate(d) { return d ? new Date(d).toLocaleString() : "-"; }
-  async function openAdmin() {
-    show("viewAdmin"); await refreshUsers();
-  }
+  async function openAdmin() { show("viewAdmin"); await refreshUsers(); }
   async function refreshUsers() {
-    var box = $("userTable"); box.textContent = "Loading...";
+    var box = $("userTable"); box.textContent = "…";
     try {
       var d = await api("GET", "/api/admin/users");
       box.innerHTML = "";
-      if (!d.users.length) { box.textContent = "Inka users levu."; return; }
-      var t = document.createElement("table"); t.className = "tbl";
-      var hr = t.insertRow(); ["Email", "Added", "Last login", "Status", "Profile", "Key", ""].forEach(function (x) { var th = document.createElement("th"); th.textContent = x; hr.appendChild(th); });
+      if (!d.users.length) { box.textContent = t("adm.none"); return; }
+      var tb = document.createElement("table"); tb.className = "tbl";
+      var hr = tb.insertRow(); t("adm.cols").forEach(function (x) { var th = document.createElement("th"); th.textContent = x; hr.appendChild(th); });
       d.users.forEach(function (u) {
-        var r = t.insertRow();
-        [u.email, fmtDate(u.added), fmtDate(u.lastLogin), u.pending ? "Password pending" : "Active", u.hasProfile ? "✔" : "-", u.hasKey ? "✔" : "-"].forEach(function (x) { r.insertCell().textContent = x; });
+        var r = tb.insertRow();
+        [u.email, fmtDate(u.added), fmtDate(u.lastLogin), u.pending ? t("adm.pending") : t("adm.active"), u.hasProfile ? "✔" : "-", u.hasKey ? "✔" : "-"].forEach(function (x) { r.insertCell().textContent = x; });
         var c = r.insertCell();
-        var rs = document.createElement("button"); rs.className = "btn small"; rs.textContent = "Reset password";
+        var rs = document.createElement("button"); rs.className = "btn small"; rs.textContent = t("adm.reset");
         rs.onclick = async function () {
-          if (!confirm(u.email + " ki kotha temporary password generate cheyyala?")) return;
-          try { var x = await api("POST", "/api/admin/reset", { email: u.email });
-            showResult(x.emailed ? "Reset email pampamu: " + u.email : "Email pampaledu. " + u.email + " temporary password: " + x.tempPassword + " (ippude copy cheyandi, malli chupinchadu)", !x.emailed);
-            refreshUsers(); } catch (e) { showResult(e.message, true); }
+          if (!confirm(t("adm.confirmReset", { e: u.email }))) return;
+          try {
+            var x = await api("POST", "/api/admin/reset", { email: u.email });
+            showResult(x.emailed ? t("adm.resetEmailed", { e: u.email }) : t("adm.resetManual", { e: u.email, p: x.tempPassword }), !x.emailed);
+            refreshUsers();
+          } catch (e) { showResult(errText(e), true); }
         };
-        var rm = document.createElement("button"); rm.className = "btn small danger"; rm.textContent = "Remove";
+        var rm = document.createElement("button"); rm.className = "btn small danger"; rm.textContent = t("adm.remove");
         rm.onclick = async function () {
-          if (!confirm(u.email + " ni remove cheste valla profile, key anni delete avutayi. Sare aa?")) return;
-          try { await api("DELETE", "/api/admin/users", { email: u.email }); refreshUsers(); } catch (e) { showResult(e.message, true); }
+          if (!confirm(t("adm.confirmRemove", { e: u.email }))) return;
+          try { await api("DELETE", "/api/admin/users", { email: u.email }); refreshUsers(); } catch (e) { showResult(errText(e), true); }
         };
         c.appendChild(rs); c.appendChild(document.createTextNode(" ")); c.appendChild(rm);
       });
-      box.appendChild(t);
-    } catch (e) { box.textContent = e.message; }
+      box.appendChild(tb);
+    } catch (e) { box.textContent = errText(e); }
   }
   function showResult(text, warn) {
     var r = $("adminResult"); r.innerHTML = ""; var d = document.createElement("div");
-    d.className = "result" + (warn ? " warn" : ""); d.style.whiteSpace = "pre-wrap"; d.textContent = text; r.appendChild(d);
+    d.className = "result" + (warn ? " warn" : ""); d.textContent = text; r.appendChild(d);
+  }
+  function formatAdd(d) {
+    var lines = [];
+    if (d.added.length) lines.push(t("adm.added", { l: d.added.join(", ") }));
+    if (d.emailed.length) lines.push(t("adm.emailed", { l: d.emailed.join(", ") }));
+    if (d.manual.length) lines.push(t("adm.manual") + "\n" + d.manual.map(function (m) { return m.email + "  ->  " + m.tempPassword; }).join("\n"));
+    if (d.skipped.length) lines.push(t("adm.skipped", { l: d.skipped.join(", ") }));
+    if (d.invalid.length) lines.push(t("adm.invalid", { l: d.invalid.join(", ") }));
+    return lines.join("\n\n") || t("adm.nothing");
   }
   $("btnAddUsers").onclick = async function () {
-    say("adminStatus", "Adding...");
+    say("adminStatus", t("adm.adding"));
     try {
       var d = await api("POST", "/api/admin/users", { emails: $("adminEmails").value, notify: $("adminNotify").checked });
-      say("adminStatus", "");
-      var lines = [];
-      if (d.added.length) lines.push("Added: " + d.added.join(", "));
-      if (d.emailed.length) lines.push("Welcome email sent: " + d.emailed.join(", "));
-      if (d.manual.length) lines.push("Email POYINDI LEDU - ee temporary passwords manually pampandi (ippude copy cheyandi):\n" + d.manual.map(function (m) { return m.email + "  ->  " + m.tempPassword; }).join("\n"));
-      if (d.skipped.length) lines.push("Already unnaru: " + d.skipped.join(", "));
-      if (d.invalid.length) lines.push("Invalid emails: " + d.invalid.join(", "));
-      showResult(lines.join("\n\n") || "Emi add avvaledu.", d.manual.length || d.invalid.length);
+      say("adminStatus", ""); showResult(formatAdd(d), d.manual.length || d.invalid.length);
       $("adminEmails").value = ""; refreshUsers();
-    } catch (e) { say("adminStatus", e.message, "err"); }
+    } catch (e) { say("adminStatus", errText(e), "err"); }
+  };
+
+  // ----- bulk upload (Excel / CSV) -----
+  function colLetter(i) { var s = ""; i++; while (i > 0) { var m = (i - 1) % 26; s = String.fromCharCode(65 + m) + s; i = Math.floor((i - 1) / 26); } return s; }
+  async function bulkLoad(file) {
+    $("bulkError").textContent = "";
+    if (!file) return;
+    try {
+      var sheets = await window.XlsxLite.readFile(file);
+      state.bulk = { sheets: sheets, sheetIdx: 0, file: file.name };
+      var sel = $("bulkSheet"); sel.innerHTML = "";
+      sheets.forEach(function (s, i) { var o = document.createElement("option"); o.value = i; o.textContent = s.name + " (" + s.rows.length + ")"; sel.appendChild(o); });
+      $("bulkSheetWrap").classList.toggle("hidden", sheets.length < 2);
+      // prefer the first sheet that contains emails
+      for (var i = 0; i < sheets.length; i++) if (window.XlsxLite.detectEmailColumn(sheets[i].rows) >= 0) { state.bulk.sheetIdx = i; break; }
+      sel.value = state.bulk.sheetIdx;
+      $("bulkLoaded").textContent = t("bulk.loaded", { f: file.name });
+      $("bulkConfig").classList.remove("hidden");
+      bulkSheetChanged(true);
+    } catch (e) {
+      $("bulkConfig").classList.add("hidden");
+      var map = { xls: "bulk.err.xls", too_big: "bulk.err.big", unsupported: "bulk.err.unsupported" };
+      $("bulkError").textContent = t(map[e.message] || "bulk.err.bad");
+    }
+  }
+  function bulkRows() { return state.bulk ? state.bulk.sheets[state.bulk.sheetIdx].rows : []; }
+  function bulkSheetChanged(autoCol) {
+    var rows = bulkRows(), X = window.XlsxLite;
+    if (autoCol) {
+      var guess = X.detectEmailColumn(rows), first = rows[0] || [];
+      // a first-row cell that is not an email means row 1 is a header
+      $("bulkHeader").checked = !(guess >= 0 && /@/.test(String(first[guess] || "")));
+      state.bulk.col = guess >= 0 ? guess : 0;
+    }
+    renderBulk();
+  }
+  function renderBulk() {
+    var rows = bulkRows(), X = window.XlsxLite, hdr = $("bulkHeader").checked, width = 0;
+    rows.slice(0, 200).forEach(function (r) { width = Math.max(width, r.length); });
+    var sel = $("bulkCol"); sel.innerHTML = "";
+    for (var c = 0; c < width; c++) {
+      var o = document.createElement("option"); o.value = c;
+      var h = hdr && rows[0] && rows[0][c] ? String(rows[0][c]).slice(0, 30) : "";
+      o.textContent = h ? colLetter(c) + ": " + h : t("bulk.colN", { c: colLetter(c) }); sel.appendChild(o);
+    }
+    if (state.bulk.col >= width) state.bulk.col = 0;
+    sel.value = state.bulk.col;
+    var res = X.extractEmails(rows, state.bulk.col, hdr);
+    state.bulk.emails = res.valid;
+    $("bulkSummary").textContent = res.valid.length ? t("bulk.found", { v: res.valid.length, d: res.duplicates, i: res.invalid }) : t("bulk.noemail");
+    $("bulkSummary").className = "status" + (res.valid.length ? "" : " err");
+    var btn = $("btnBulkGo"); btn.textContent = t("bulk.go", { n: res.valid.length }); btn.disabled = !res.valid.length;
+    var pv = $("bulkPreview"); pv.innerHTML = "";
+    var tb = document.createElement("table");
+    rows.slice(0, 6).forEach(function (r, ri) {
+      var tr = tb.insertRow();
+      for (var c2 = 0; c2 < Math.min(width, 8); c2++) {
+        var td = document.createElement(hdr && ri === 0 ? "th" : "td"); td.textContent = r[c2] || "";
+        if (c2 === state.bulk.col) td.className = "sel"; tr.appendChild(td);
+      }
+    });
+    pv.appendChild(tb);
+  }
+  $("bulkFile").onchange = function (e) { var f = e.target.files[0]; e.target.value = ""; bulkLoad(f); };
+  ["dragenter", "dragover"].forEach(function (ev) { $("bulkDrop").addEventListener(ev, function (e) { e.preventDefault(); $("bulkDrop").classList.add("drag"); }); });
+  ["dragleave", "drop"].forEach(function (ev) { $("bulkDrop").addEventListener(ev, function (e) { e.preventDefault(); $("bulkDrop").classList.remove("drag"); }); });
+  $("bulkDrop").addEventListener("drop", function (e) { bulkLoad(e.dataTransfer.files[0]); });
+  $("bulkSheet").onchange = function () { state.bulk.sheetIdx = parseInt($("bulkSheet").value, 10); bulkSheetChanged(true); };
+  $("bulkCol").onchange = function () { state.bulk.col = parseInt($("bulkCol").value, 10); renderBulk(); };
+  $("bulkHeader").onchange = renderBulk;
+  $("btnBulkGo").onclick = async function () {
+    var list = state.bulk && state.bulk.emails ? state.bulk.emails.slice() : [];
+    if (!list.length) return;
+    var notify = $("adminNotify").checked;
+    if (notify && list.length > 400 && !confirm(t("bulk.limit", { n: list.length }))) return;
+    var BATCH = 5, agg = { added: [], skipped: [], invalid: [], emailed: [], manual: [] };
+    $("btnBulkGo").disabled = true; $("bulkBar").classList.remove("hidden");
+    try {
+      for (var i = 0; i < list.length; i += BATCH) {
+        say("bulkStatus", t("bulk.progress", { done: Math.min(i, list.length), total: list.length }));
+        var d = await api("POST", "/api/admin/users", { emails: list.slice(i, i + BATCH).join(","), notify: notify });
+        Object.keys(agg).forEach(function (k) { agg[k] = agg[k].concat(d[k] || []); });
+        $("bulkBarFill").style.width = Math.round(Math.min(i + BATCH, list.length) / list.length * 100) + "%";
+      }
+      say("bulkStatus", t("bulk.done"), "ok");
+      showResult(formatAdd(agg), agg.manual.length > 0);
+      refreshUsers();
+    } catch (e) { say("bulkStatus", errText(e), "err"); showResult(formatAdd(agg), true); }
+    $("btnBulkGo").disabled = false;
   };
 
   // ---------- profile ----------
   function buildProfileForm() {
-    var f = $("profileForm"); f.innerHTML = "";
-    PROFILE_FIELDS.forEach(function (d) {
-      var lab = document.createElement("label"); lab.className = "field" + (d[3] ? " full" : "");
-      lab.appendChild(document.createTextNode(d[0]));
-      if (d[2]) { var s = document.createElement("small"); s.textContent = d[2]; lab.appendChild(s); }
-      var inp = document.createElement(d[1] === "area" ? "textarea" : "input");
-      if (d[1] === "area") inp.rows = 2;
-      inp.dataset.f = d[0]; inp.value = state.profile[d[0]] || ""; inp.maxLength = 600;
+    var f = $("profileForm"), labels = t("f.labels"), hints = t("f.hints");
+    var cur = {}; f.querySelectorAll("[data-f]").forEach(function (e) { cur[e.dataset.f] = e.value; });
+    f.innerHTML = "";
+    PROFILE_KEYS.forEach(function (key, i) {
+      var lab = document.createElement("label"); lab.className = "field" + (AREA[i] ? " full" : "");
+      lab.appendChild(document.createTextNode(labels[i]));
+      if (hints[i]) { var s = document.createElement("small"); s.textContent = hints[i]; lab.appendChild(s); }
+      var inp = document.createElement(AREA[i] ? "textarea" : "input");
+      if (AREA[i]) inp.rows = 2; else inp.type = "text";
+      inp.dataset.f = key; inp.maxLength = 600;
+      inp.value = cur[key] != null && cur[key] !== "" ? cur[key] : (state.profile[key] || "");
       lab.appendChild(inp); f.appendChild(lab);
     });
   }
-  function readProfile() {
-    var p = {}; document.querySelectorAll("#profileForm [data-f]").forEach(function (e) { if (e.value.trim()) p[e.dataset.f] = e.value.trim(); });
-    return p;
-  }
+  function readProfile() { var p = {}; document.querySelectorAll("#profileForm [data-f]").forEach(function (e) { if (e.value.trim()) p[e.dataset.f] = e.value.trim(); }); return p; }
   $("btnExample").onclick = function () {
     document.querySelectorAll("#profileForm [data-f]").forEach(function (e) { e.value = EXAMPLE[e.dataset.f] || ""; });
-    $("profileStatus").textContent = "Example filled. Mee details tho marchi Save cheyandi."; $("profileStatus").className = "status";
+    say("profileStatus", t("profile.exFilled"));
   };
   $("btnSaveProfile").onclick = function () {
-    var p = readProfile(), st = $("profileStatus");
-    if (!p["Business name"] || !p["What we sell"]) { st.textContent = "Business name and What we sell must fill cheyandi."; st.className = "status err"; return; }
+    var p = readProfile();
+    if (!p["Business name"] || !p["What we sell"]) { say("profileStatus", t("profile.needs"), "err"); return; }
     state.profile = p;
     api("PUT", "/api/profile", { profile: p }).then(function () {
-      st.textContent = "Saved ✔ (mee account lo save ayindi)"; st.className = "status ok";
-      openAgent((state.agent || AGENTS[0]).id);
-    }).catch(function (e) { st.textContent = e.message; st.className = "status err"; });
+      say("profileStatus", t("profile.saved"), "ok"); openAgent((state.agent || AGENTS[0]).id);
+    }).catch(function (e) { say("profileStatus", errText(e), "err"); });
   };
   function profileText() {
-    var keys = Object.keys(state.profile);
-    if (!keys.length) return "(No Business Profile provided yet. Ask the owner to fill it in the Profile tab.)";
-    return "MY BUSINESS PROFILE\n" + PROFILE_FIELDS.map(function (d) { return state.profile[d[0]] ? d[0] + ": " + state.profile[d[0]] : ""; }).filter(Boolean).join("\n");
+    if (!Object.keys(state.profile).length) return "(No Business Profile provided yet. Ask the owner to fill it in the Profile tab.)";
+    return "MY BUSINESS PROFILE\n" + PROFILE_KEYS.map(function (k) { return state.profile[k] ? k + ": " + state.profile[k] : ""; }).filter(Boolean).join("\n");
   }
 
   // ---------- chat ----------
+  function renderAgentHead() {
+    var a = state.agent; if (!a) return;
+    var hd = $("agentHead"); hd.innerHTML = "";
+    var tx = document.createElement("div"); var s = document.createElement("strong"); s.textContent = t("agent." + a.id);
+    var p = document.createElement("p"); p.textContent = t("agent." + a.id + ".d"); tx.appendChild(s); tx.appendChild(p);
+    hd.appendChild(iconTile(a)); hd.appendChild(tx);
+  }
   function openAgent(id) {
     if (!state.key) { show("viewSetup"); return; }
     state.agent = AGENTS.filter(function (a) { return a.id === id; })[0];
     var a = state.agent;
-    $("agentHead").style.borderLeftColor = a.color;
-    $("agentHead").innerHTML = "";
-    var em = document.createElement("div"); em.className = "em"; em.textContent = a.emoji;
-    var tx = document.createElement("div"); var s = document.createElement("strong"); s.textContent = a.name;
-    var p = document.createElement("p"); p.textContent = a.description; tx.appendChild(s); tx.appendChild(p);
-    $("agentHead").appendChild(em); $("agentHead").appendChild(tx);
+    renderAgentHead();
     var st = $("starters"); st.innerHTML = "";
-    a.starters.forEach(function (t) {
-      var b = document.createElement("button"); b.type = "button"; b.textContent = t; b.style.borderColor = a.color;
-      b.onclick = function () { $("msgInput").value = t; $("msgInput").focus(); };
+    a.starters.forEach(function (x) {
+      var b = document.createElement("button"); b.type = "button"; b.textContent = x;
+      b.onclick = function () { $("msgInput").value = x; $("msgInput").focus(); };
       st.appendChild(b);
     });
-    state.pending = []; renderAttachments();
-    renderMessages(); show("viewChat");
+    $("replySel").value = state.reply;
+    state.pending = []; renderAttachments(); renderMessages(); show("viewChat");
   }
+  $("replySel").onchange = function () { state.reply = $("replySel").value; store.set("reply", state.reply); };
   function history() { return state.chats[state.agent.id] || (state.chats[state.agent.id] = []); }
   function renderMessages() {
     var box = $("messages"); box.innerHTML = "";
@@ -333,18 +434,17 @@
     var f = e.target.files[0]; e.target.value = ""; if (!f) return;
     var r = new FileReader();
     if (f.type.indexOf("image/") === 0) {
-      if (f.size > 3 * 1024 * 1024) { addBubble("assistant", "Image 3MB kante takkuva undali.", true); return; }
+      if (f.size > 3 * 1024 * 1024) { addBubble("assistant", t("err.imgBig"), true); return; }
       r.onload = function () { state.pending.push({ name: f.name, image: r.result }); renderAttachments(); };
       r.readAsDataURL(f);
     } else {
-      if (f.size > 400 * 1024) { addBubble("assistant", "File 400KB kante takkuva undali. Chinna CSV upload cheyandi.", true); return; }
+      if (f.size > 400 * 1024) { addBubble("assistant", t("err.fileBig"), true); return; }
       r.onload = function () { state.pending.push({ name: f.name, text: String(r.result) }); renderAttachments(); };
       r.readAsText(f);
     }
   };
   $("msgInput").addEventListener("input", function () { this.style.height = "auto"; this.style.height = Math.min(this.scrollHeight, 160) + "px"; });
   $("msgInput").addEventListener("keydown", function (e) { if (e.key === "Enter" && !e.shiftKey && !e.isComposing) { e.preventDefault(); $("composer").requestSubmit(); } });
-
   function setBusy(b) { state.busy = b; $("btnSend").classList.toggle("hidden", b); $("btnStop").classList.toggle("hidden", !b); }
   $("btnStop").onclick = function () { if (state.abort) state.abort.abort(); };
 
@@ -353,7 +453,7 @@
     if (state.busy) return;
     var text = $("msgInput").value.trim();
     if (!text && !state.pending.length) return;
-    if (!state.model) { addBubble("assistant", "Settings lo model select cheyandi.", true); return; }
+    if (!state.model) { addBubble("assistant", t("err.noModel"), true); return; }
     var textParts = state.pending.filter(function (a) { return a.text != null; });
     var images = state.pending.filter(function (a) { return a.image; });
     var body = text;
@@ -370,35 +470,30 @@
     state.pending = []; renderAttachments();
     send();
   };
-
   function buildMessages() {
-    var a = state.agent;
-    var sys = a.instructions.replace("[PASTE MY BUSINESS PROFILE HERE]", profileText()) + APP_NOTES;
+    var eff = state.reply === "auto" ? window.I18N.lang : state.reply;
+    var sys = state.agent.instructions.replace("[PASTE MY BUSINESS PROFILE HERE]", profileText()) + APP_NOTES + "\n\n" + REPLY_LANG[eff];
     var msgs = history().slice(-20).map(function (m, idx, arr) {
-      // only the latest user turn keeps image data to save tokens
       var c = m.content;
       if (Array.isArray(c) && idx !== arr.length - 1) c = (m.display || "[image]");
       return { role: m.role, content: c };
     });
     return [{ role: "system", content: sys }].concat(msgs);
   }
-
-  function friendlyError(status, msg) {
-    if (status === 401) return "API key tappu (invalid) la undi. Settings lo correct key paste cheyandi.";
-    if (status === 403) return "Access ledu. Groq account / key permissions check cheyandi.";
-    if (status === 413 || /too large|context/i.test(msg)) return "Message / file chala pedda undi. Chinna file try cheyandi leda New chat start cheyandi.";
-    if (status === 429) return "Groq free limit ayipoyindi. Konchem sepu aagi malli try cheyandi.";
-    if (status === 400 && /model/i.test(msg)) return "Ee model ippudu available ledu leda idi image support cheyyadu. Settings lo vere model select cheyandi. (" + msg + ")";
-    if (status >= 500) return "Groq server lo problem. Konchem sepu tarvata try cheyandi.";
-    return "Error " + status + ": " + msg;
+  function groqError(status, msg) {
+    if (status === 401) return t("err.groq401");
+    if (status === 403) return t("err.groq403");
+    if (status === 413 || /too large|context/i.test(msg)) return t("err.groq413");
+    if (status === 429) return t("err.groq429");
+    if (status === 400 && /model/i.test(msg)) return t("err.groqModel", { m: msg });
+    if (status >= 500) return t("err.groq5xx");
+    return t("err.groqGeneric", { s: status, m: msg });
   }
-
   function restoreLastUser() {
-    var m = history().pop(), box = $("messages"), last = box.lastChild;
+    var m = history().pop(), last = $("messages").lastChild;
     if (last && last.classList.contains("user")) last.remove();
     if (m && m.role === "user") $("msgInput").value = String(m.display || "").split("\n📎")[0];
   }
-
   async function send() {
     setBusy(true);
     var bubble = addBubble("assistant", "…"); bubble.classList.add("typing");
@@ -413,8 +508,7 @@
       });
       if (!res.ok) {
         var msg = ""; try { var j = await res.json(); msg = (j.error && j.error.message) || ""; } catch (e) {}
-        bubble.remove(); restoreLastUser();
-        addBubble("assistant", friendlyError(res.status, msg), true);
+        bubble.remove(); restoreLastUser(); addBubble("assistant", groqError(res.status, msg), true);
         return;
       }
       var reader = res.body.getReader(), dec = new TextDecoder(), buf = "";
@@ -433,32 +527,27 @@
           } catch (e) {}
         }
       }
-      if (acc) history().push({ role: "assistant", content: acc }); else { bubble.remove(); addBubble("assistant", "Empty answer vachindi. Malli try cheyandi.", true); history().pop(); }
+      if (acc) history().push({ role: "assistant", content: acc }); else { bubble.remove(); restoreLastUser(); addBubble("assistant", t("err.empty"), true); }
       saveChats();
     } catch (e) {
       if (e.name === "AbortError") {
         if (acc) { history().push({ role: "assistant", content: acc }); saveChats(); } else { bubble.remove(); }
-      } else {
-        bubble.remove(); restoreLastUser();
-        addBubble("assistant", "Network problem: Groq ki connect avvaledu. Internet check cheyandi.", true);
-      }
+      } else { bubble.remove(); restoreLastUser(); addBubble("assistant", t("err.network"), true); }
     } finally { setBusy(false); state.abort = null; }
   }
-
   $("btnNewChat").onclick = function () { if (!state.agent) return; state.chats[state.agent.id] = []; saveChats(); renderMessages(); };
   $("btnCopyLast").onclick = function () {
-    var h = history(), t = ""; for (var i = h.length - 1; i >= 0; i--) if (h[i].role === "assistant") { t = h[i].content; break; }
-    if (t && navigator.clipboard) navigator.clipboard.writeText(t);
+    var h = history(), x = ""; for (var i = h.length - 1; i >= 0; i--) if (h[i].role === "assistant") { x = h[i].content; break; }
+    if (x && navigator.clipboard) navigator.clipboard.writeText(x);
   };
 
   // ---------- models + settings ----------
   var PREFER = [/gpt-oss-120b/, /llama-3\.3-70b/, /qwen/, /llama-4/, /llama-3\.1-70b/, /gpt-oss-20b/, /llama-3\.1-8b/];
   var SKIP = /whisper|tts|guard|playai|distil-whisper|orpheus|embed|prompt-guard|safeguard/i;
   async function loadModels(autoPick) {
-    var st = $("settingsStatus");
     try {
       var res = await fetch(API + "/models", { headers: { Authorization: "Bearer " + state.key } });
-      if (!res.ok) { st.textContent = res.status === 401 ? "Key tappu la undi." : "Models load avvaledu (" + res.status + ")."; st.className = "status err"; return; }
+      if (!res.ok) { say("settingsStatus", res.status === 401 ? t("err.groq401") : t("err.groqGeneric", { s: res.status, m: "" }), "err"); return; }
       var j = await res.json();
       state.models = (j.data || []).map(function (m) { return m.id; }).filter(function (id) { return !SKIP.test(id); }).sort();
       fillModelSelect();
@@ -467,8 +556,8 @@
         for (var i = 0; i < PREFER.length && !pick; i++) pick = state.models.filter(function (m) { return PREFER[i].test(m); })[0];
         state.model = pick || state.models[0] || ""; store.set("model", state.model); fillModelSelect();
       }
-      st.textContent = state.models.length + " models loaded."; st.className = "status ok";
-    } catch (e) { st.textContent = "Network problem."; st.className = "status err"; }
+      say("settingsStatus", t("set.loaded", { n: state.models.length }), "ok");
+    } catch (e) { say("settingsStatus", t("err.network"), "err"); }
   }
   function fillModelSelect() {
     var sel = $("setModel"); sel.innerHTML = "";
@@ -476,30 +565,44 @@
     list.forEach(function (m) { var o = document.createElement("option"); o.value = m; o.textContent = m; if (m === state.model) o.selected = true; sel.appendChild(o); });
   }
   $("btnSettings").onclick = function () {
-    $("setKey").value = ""; $("setKey").placeholder = state.key ? "(key saved - paste new to change)" : "gsk_...";
-    fillModelSelect(); $("settingsStatus").textContent = "";
-    $("dlgSettings").showModal();
+    $("setKey").value = ""; $("setKey").placeholder = state.key ? t("set.keySaved") : "gsk_...";
+    fillModelSelect(); $("settingsStatus").textContent = ""; $("dlgSettings").showModal();
     if (state.key && !state.models.length) loadModels(false);
   };
   $("btnRefreshModels").onclick = function () { loadModels(false); };
   $("btnSaveSettings").onclick = async function () {
     var k = $("setKey").value.trim();
     if (k) {
-      if (!/^gsk_[A-Za-z0-9]{20,}$/.test(k)) { say("settingsStatus", "Key correct ga ledu.", "err"); return; }
-      try { await api("PUT", "/api/key", { key: k }); state.key = k; } catch (e) { say("settingsStatus", e.message, "err"); return; }
+      if (!/^gsk_[A-Za-z0-9]{20,}$/.test(k)) { say("settingsStatus", t("err.bad_key"), "err"); return; }
+      try { await api("PUT", "/api/key", { key: k }); state.key = k; } catch (e) { say("settingsStatus", errText(e), "err"); return; }
     }
     state.model = $("setModel").value || state.model; store.set("model", state.model);
-    say("settingsStatus", "Saved ✔", "ok");
+    say("settingsStatus", t("set.saved"), "ok");
     if (k) loadModels(false);
   };
   $("btnClearAll").onclick = async function () {
-    if (!confirm("Mee saved Groq key delete avutundi. Sare aa?")) return;
+    if (!confirm(t("set.confirmDel"))) return;
     try { await api("DELETE", "/api/key"); } catch (e) {}
     state.key = ""; state.models = []; $("dlgSettings").close(); show("viewSetup");
   };
   $("btnLogout").onclick = logout;
 
+  // ---------- language + theme ----------
+  function syncThemeButton() { var s = t("theme." + window.Theme.get()); $("btnTheme").setAttribute("title", s); $("btnTheme").setAttribute("aria-label", s); }
+  $("btnTheme").onclick = function () { window.Theme.cycle(); syncThemeButton(); };
+  $("langSel").value = window.I18N.lang;
+  $("langSel").onchange = function () { window.I18N.setLang($("langSel").value); };
+  document.addEventListener("langchange", function () {
+    buildProfileForm(); renderLanding(); renderNav(); renderAgentHead(); syncThemeButton();
+    if (state.bulk && !$("bulkConfig").classList.contains("hidden")) { $("bulkLoaded").textContent = t("bulk.loaded", { f: state.bulk.file }); renderBulk(); }
+    if (state.view === "viewAdmin") refreshUsers();
+    $("setKey").placeholder = state.key ? t("set.keySaved") : "gsk_...";
+  });
+
   // ---------- init ----------
+  window.I18N.setLang(window.I18N.lang, true);
+  renderLanding(); syncThemeButton(); buildProfileForm(); observeReveal();
+  $("ctaLogin").addEventListener("click", function () { setTimeout(function () { $("loginEmail").focus({ preventScroll: true }); }, 400); });
   (async function init() {
     try { await afterLogin(await api("GET", "/api/me")); }
     catch (e) { show("viewLogin"); }

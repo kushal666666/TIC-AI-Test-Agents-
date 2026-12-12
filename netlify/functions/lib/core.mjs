@@ -20,6 +20,7 @@ function json(data, status = 200, headers = {}) {
     headers: { "content-type": "application/json", "cache-control": "no-store", ...headers },
   });
 }
+const err = (code, message, status) => json({ error: message, code }, status);
 const safeEqual = (a, b) => crypto.timingSafeEqual(sha(String(a)), sha(String(b)));
 export const normEmail = (e) => String(e || "").trim().toLowerCase();
 
@@ -122,19 +123,19 @@ export function makeApp({ store, mail, env, now = () => Date.now() }) {
   }
 
   async function handle(req) {
-    if (secret.length < 32) return json({ error: "Server not configured (APP_SECRET missing or too short)." }, 500);
+    if (secret.length < 32) return err("not_configured", "Server not configured (APP_SECRET missing or too short).", 500);
     const path = new URL(req.url).pathname.replace(/\/+$/, "");
     const method = req.method;
-    if (method !== "GET" && req.headers.get("x-tic") !== "1") return json({ error: "Bad request" }, 400);
+    if (method !== "GET" && req.headers.get("x-tic") !== "1") return err("bad_request", "Bad request", 400);
 
     if (path === "/api/login" && method === "POST") {
       const b = await body(req);
       const email = normEmail(b.email);
       const password = String(b.password || "");
-      const generic = () => json({ error: "Email leda password tappu, leda meeku inka access ivvaledu." }, 401);
+      const generic = () => err("bad_login", "Wrong email or password, or no access yet.", 401);
       if (!EMAIL_RE.test(email) || !password) return generic();
       const rk = await rlKey(req, email);
-      if (await rlBlocked(rk)) return json({ error: "Chala sarlu tappu. 15 nimishala tarvata try cheyandi." }, 429);
+      if (await rlBlocked(rk)) return err("rate_limited", "Too many attempts. Try again in 15 minutes.", 429);
       let role = null, mustChange = false;
       if (email === adminEmail) {
         if (env.ADMIN_PASSWORD && safeEqual(password, env.ADMIN_PASSWORD)) role = "admin";
@@ -158,9 +159,9 @@ export function makeApp({ store, mail, env, now = () => Date.now() }) {
     if (path === "/api/logout" && method === "POST") return json({ ok: true }, 200, { "set-cookie": cookieHeader("", 0) });
 
     const s = getSession(req);
-    if (!s) return json({ error: "Login avvandi" }, 401);
-    if (s.role === "admin" && s.email !== adminEmail) return json({ error: "Forbidden" }, 403);
-    if (s.role !== "admin" && !(await store.get("allow/" + s.email))) return json({ error: "Mee access remove cheyabadindi." }, 403);
+    if (!s) return err("need_login", "Please log in.", 401);
+    if (s.role === "admin" && s.email !== adminEmail) return err("forbidden", "Forbidden", 403);
+    if (s.role !== "admin" && !(await store.get("allow/" + s.email))) return err("removed", "Your access was removed.", 403);
     const u0 = (await store.get("user/" + s.email)) || {};
     const mustChange = s.role !== "admin" && !!u0.mustChange;
 
@@ -168,18 +169,18 @@ export function makeApp({ store, mail, env, now = () => Date.now() }) {
       return json({ email: s.email, role: s.role, mustChange, profile: u0.profile || {}, hasKey: !!u0.keyEnc });
     }
     if (path === "/api/password" && method === "POST") {
-      if (s.role === "admin") return json({ error: "Admin password is set in Netlify settings." }, 400);
+      if (s.role === "admin") return err("admin_pw", "Admin password is set in Netlify settings.", 400);
       const b = await body(req);
       const next = String(b.next || "");
-      if (!(await checkPw(String(b.current || ""), u0.pw))) return json({ error: "Ippati password tappu." }, 400);
-      if (next.length < 8 || next.length > 100) return json({ error: "Kotha password kanisam 8 characters undali." }, 400);
-      if (next === String(b.current)) return json({ error: "Kotha password vere undali." }, 400);
+      if (!(await checkPw(String(b.current || ""), u0.pw))) return err("wrong_current", "Current password is wrong.", 400);
+      if (next.length < 8 || next.length > 100) return err("pw_short", "New password needs at least 8 characters.", 400);
+      if (next === String(b.current)) return err("pw_same", "New password must be different.", 400);
       u0.pw = await hashPw(next);
       u0.mustChange = false;
       await store.set("user/" + s.email, u0);
       return json({ ok: true });
     }
-    if (mustChange) return json({ error: "mustChange" }, 403);
+    if (mustChange) return err("mustChange", "mustChange", 403);
 
     if (path === "/api/profile" && method === "PUT") {
       const src = (await body(req)).profile;
@@ -202,7 +203,7 @@ export function makeApp({ store, mail, env, now = () => Date.now() }) {
       }
       if (method === "PUT") {
         const k = String((await body(req)).key || "").trim();
-        if (!GROQ_KEY_RE.test(k)) return json({ error: "Key correct ga ledu ('gsk_' tho start avvali)." }, 400);
+        if (!GROQ_KEY_RE.test(k)) return err("bad_key", "Key must start with gsk_.", 400);
         u0.keyEnc = encrypt(k);
         await store.set("user/" + s.email, u0);
         return json({ ok: true });
@@ -215,7 +216,7 @@ export function makeApp({ store, mail, env, now = () => Date.now() }) {
     }
 
     if (path.startsWith("/api/admin/")) {
-      if (s.role !== "admin") return json({ error: "Admin only" }, 403);
+      if (s.role !== "admin") return err("admin_only", "Admin only", 403);
       if (path === "/api/admin/users" && method === "GET") {
         const users = [];
         for (const k of await store.list("allow/")) {
@@ -231,36 +232,39 @@ export function makeApp({ store, mail, env, now = () => Date.now() }) {
         const b = await body(req);
         const list = String(b.emails || "").split(/[\s,;]+/).map(normEmail).filter(Boolean);
         const added = [], skipped = [], invalid = [], emailed = [], manual = [];
+        const created = [];
         for (const email of [...new Set(list)].slice(0, 100)) {
           if (!EMAIL_RE.test(email)) { invalid.push(email); continue; }
           if (email === adminEmail || (await store.get("allow/" + email))) { skipped.push(email); continue; }
           await store.set("allow/" + email, { added: new Date(now()).toISOString() });
-          const pw = await setTemp(email);
+          created.push({ email, pw: await setTemp(email) });
           added.push(email);
-          let sent = false;
-          if (b.notify !== false && mail) {
-            try { await sendWelcome(email, pw, false); sent = true; } catch {}
-          }
-          if (sent) emailed.push(email); else manual.push({ email, tempPassword: pw });
         }
+        const results = await Promise.allSettled(
+          created.map((c) => (b.notify !== false && mail ? sendWelcome(c.email, c.pw, false) : Promise.reject(new Error("no mail"))))
+        );
+        results.forEach((r, i) => {
+          if (r.status === "fulfilled") emailed.push(created[i].email);
+          else manual.push({ email: created[i].email, tempPassword: created[i].pw });
+        });
         return json({ added, skipped, invalid, emailed, manual });
       }
       if (path === "/api/admin/reset" && method === "POST") {
         const email = normEmail((await body(req)).email);
-        if (!email || !(await store.get("allow/" + email))) return json({ error: "User ledu" }, 404);
+        if (!email || !(await store.get("allow/" + email))) return err("no_user", "User not found", 404);
         const pw = await setTemp(email);
         if (mail) { try { await sendWelcome(email, pw, true); return json({ ok: true, emailed: true }); } catch {} }
         return json({ ok: true, emailed: false, tempPassword: pw });
       }
       if (path === "/api/admin/users" && method === "DELETE") {
         const email = normEmail((await body(req)).email);
-        if (!EMAIL_RE.test(email)) return json({ error: "Bad email" }, 400);
+        if (!EMAIL_RE.test(email)) return err("bad_email", "Bad email", 400);
         await store.delete("allow/" + email);
         await store.delete("user/" + email);
         return json({ ok: true });
       }
     }
-    return json({ error: "Not found" }, 404);
+    return err("not_found", "Not found", 404);
   }
   return handle;
 }
