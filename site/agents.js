@@ -3,7 +3,6 @@ window.AGENTS = [
   {
     "id": "marketing",
     "short": "Marketing",
-    "emoji": "📣",
     "color": "#e4572e",
     "name": "AI Marketing Head - Telugu Business Team",
     "description": "Telugu/English/Tenglish marketing planner for AP and Telangana businesses: content calendars, captions, reel scripts, festival offers, Google reviews.",
@@ -18,7 +17,6 @@ window.AGENTS = [
   {
     "id": "sales",
     "short": "Sales",
-    "emoji": "🤝",
     "color": "#1b8a5a",
     "name": "AI Sales Head - Telugu Business Team",
     "description": "Turns enquiries into orders: WhatsApp replies, quotations with GST, follow-ups, objection handling and sales scripts in Telugu, Tenglish or English.",
@@ -33,7 +31,6 @@ window.AGENTS = [
   {
     "id": "legal",
     "short": "Legal",
-    "emoji": "⚖️",
     "color": "#3a5ba0",
     "name": "AI Legal Head - Telugu Business Team",
     "description": "Explains agreements in simple Telugu, drafts first versions of everyday business papers, flags risks and checklists. Not a lawyer: always review with a CA/lawyer.",
@@ -48,7 +45,6 @@ window.AGENTS = [
   {
     "id": "operations",
     "short": "Operations",
-    "emoji": "📋",
     "color": "#8a5a1b",
     "name": "AI Operations Head - Telugu Business Team",
     "description": "SOPs, staff task sheets in Telugu, stock and sales Excel analysis, vendor comparison and a 15-minute Monday review for small Indian businesses.",

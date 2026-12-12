@@ -41,7 +41,7 @@
     <div class="hero">
       <div class="hero-copy">
         <span class="badge" data-i18n="hero.badge"></span>
-        <h1 class="display" data-i18n="hero.title"></h1>
+        <h1 class="display" data-i18n-html="hero.title"></h1>
         <p class="lead" data-i18n="hero.sub"></p>
         <div class="cta">
           <a class="btn primary lg" href="#loginCard" id="ctaLogin" data-i18n="login.btn"></a>
@@ -135,7 +135,7 @@
       <div id="messages" class="messages" aria-live="polite"></div>
       <div id="attachments" class="attachments"></div>
       <form id="composer" class="composer surface">
-        <label class="btn ghost small" data-i18n-title="chat.attach">📎
+        <label class="btn ghost small" data-i18n-title="chat.attach"><svg class="sym" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><path d="m21.44 11.05-9.19 9.19a6 6 0 0 1-8.49-8.49l9.19-9.19a4 4 0 0 1 5.66 5.66l-9.2 9.19a2 2 0 0 1-2.83-2.83l8.49-8.48"/></svg>
           <input type="file" id="fileInput" accept=".csv,.txt,.md,.tsv,.json,image/*" hidden>
         </label>
         <textarea id="msgInput" rows="1" data-i18n-ph="chat.placeholder"></textarea>
@@ -166,7 +166,7 @@
       <h2 data-i18n="bulk.title"></h2>
       <p class="hint" data-i18n="bulk.sub"></p>
       <label class="dropzone" id="bulkDrop">
-        <span>📄</span><span data-i18n="bulk.choose"></span>
+        <span><svg class="sym" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><path d="M14 2H6a2 2 0 0 0-2 2v16a2 2 0 0 0 2 2h12a2 2 0 0 0 2-2V8z"/><path d="M14 2v6h6"/></svg></span><span data-i18n="bulk.choose"></span>
         <input type="file" id="bulkFile" accept=".xlsx,.xlsm,.csv,.tsv,.txt" hidden>
       </label>
       <div id="bulkConfig" class="hidden">

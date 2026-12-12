@@ -53,7 +53,7 @@
   function saveChats() {
     var slim = {};
     Object.keys(state.chats).forEach(function (k) {
-      slim[k] = state.chats[k].slice(-30).map(function (m) { return { role: m.role, content: typeof m.content === "string" ? m.content : m.display || "[image]", display: m.display }; });
+      slim[k] = state.chats[k].slice(-30).map(function (m) { return { role: m.role, content: typeof m.content === "string" ? m.content : m.display || "[image]", display: m.display, text: m.text }; });
     });
     store.set(chatsKey(), JSON.stringify(slim));
   }
@@ -219,7 +219,7 @@
       var hr = tb.insertRow(); t("adm.cols").forEach(function (x) { var th = document.createElement("th"); th.textContent = x; hr.appendChild(th); });
       d.users.forEach(function (u) {
         var r = tb.insertRow();
-        [u.email, fmtDate(u.added), fmtDate(u.lastLogin), u.pending ? t("adm.pending") : t("adm.active"), u.hasProfile ? "✔" : "-", u.hasKey ? "✔" : "-"].forEach(function (x) { r.insertCell().textContent = x; });
+        [u.email, fmtDate(u.added), fmtDate(u.lastLogin), u.pending ? t("adm.pending") : t("adm.active"), u.hasProfile ? t("adm.yes") : "-", u.hasKey ? t("adm.yes") : "-"].forEach(function (x) { r.insertCell().textContent = x; });
         var c = r.insertCell();
         var rs = document.createElement("button"); rs.className = "btn small"; rs.textContent = t("adm.reset");
         rs.onclick = async function () {
@@ -425,7 +425,7 @@
     var box = $("attachments"); box.innerHTML = "";
     state.pending.forEach(function (a, i) {
       var c = document.createElement("span"); c.className = "chip"; c.textContent = a.name + " ";
-      var x = document.createElement("button"); x.type = "button"; x.textContent = "✕";
+      var x = document.createElement("button"); x.type = "button"; x.textContent = "\u00d7";
       x.onclick = function () { state.pending.splice(i, 1); renderAttachments(); };
       c.appendChild(x); box.appendChild(c);
     });
@@ -458,13 +458,13 @@
     var images = state.pending.filter(function (a) { return a.image; });
     var body = text;
     textParts.forEach(function (a) { body += "\n\n[Attached file: " + a.name + "]\n" + a.text.slice(0, 30000) + (a.text.length > 30000 ? "\n[...truncated...]" : ""); });
-    var display = text + (state.pending.length ? "\n📎 " + state.pending.map(function (a) { return a.name; }).join(", ") : "");
+    var display = text + (state.pending.length ? "\n+ " + state.pending.map(function (a) { return a.name; }).join(", ") : "");
     var content = body;
     if (images.length) {
       content = [{ type: "text", text: body || "Please look at this image." }];
       images.slice(0, 1).forEach(function (a) { content.push({ type: "image_url", image_url: { url: a.image } }); });
     }
-    history().push({ role: "user", content: content, display: display });
+    history().push({ role: "user", content: content, display: display, text: text });
     addBubble("user", display);
     $("msgInput").value = ""; $("msgInput").style.height = "auto";
     state.pending = []; renderAttachments();
@@ -492,7 +492,7 @@
   function restoreLastUser() {
     var m = history().pop(), last = $("messages").lastChild;
     if (last && last.classList.contains("user")) last.remove();
-    if (m && m.role === "user") $("msgInput").value = String(m.display || "").split("\n📎")[0];
+    if (m && m.role === "user") $("msgInput").value = m.text != null ? m.text : String(m.display || "");
   }
   async function send() {
     setBusy(true);

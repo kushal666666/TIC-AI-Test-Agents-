@@ -4,10 +4,10 @@ const fs = require("node:fs");
 const path = require("node:path");
 
 const meta = [
-  { file: "marketing-head.md", id: "marketing", short: "Marketing", emoji: "📣", color: "#e4572e" },
-  { file: "sales-head.md", id: "sales", short: "Sales", emoji: "🤝", color: "#1b8a5a" },
-  { file: "legal-head.md", id: "legal", short: "Legal", emoji: "⚖️", color: "#3a5ba0" },
-  { file: "operations-head.md", id: "operations", short: "Operations", emoji: "📋", color: "#8a5a1b" },
+  { file: "marketing-head.md", id: "marketing", short: "Marketing", color: "#e4572e" },
+  { file: "sales-head.md", id: "sales", short: "Sales", color: "#1b8a5a" },
+  { file: "legal-head.md", id: "legal", short: "Legal", color: "#3a5ba0" },
+  { file: "operations-head.md", id: "operations", short: "Operations", color: "#8a5a1b" },
 ];
 
 const agents = meta.map((m) => {
@@ -27,7 +27,7 @@ const agents = meta.map((m) => {
     throw new Error(m.file + ": instructions or profile placeholder missing");
   }
   if (starters.length !== 4) throw new Error(m.file + ": expected 4 starters, got " + starters.length);
-  return { id: m.id, short: m.short, emoji: m.emoji, color: m.color, name, description, starters, instructions };
+  return { id: m.id, short: m.short, color: m.color, name, description, starters, instructions };
 });
 
 fs.mkdirSync(path.join(__dirname, "site"), { recursive: true });
