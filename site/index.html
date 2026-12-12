@@ -7,12 +7,12 @@
 <meta name="color-scheme" content="light dark">
 <title>AI Business Team</title>
 <script src="theme.js"></script>
+<link rel="preload" href="fonts/inter-latin-wght-normal.woff2" as="font" type="font/woff2" crossorigin>
+<link rel="preload" href="fonts/newsreader-latin-wght-normal.woff2" as="font" type="font/woff2" crossorigin>
 <link rel="stylesheet" href="style.css">
 </head>
 <body>
-<div class="bg" aria-hidden="true"><i class="blob b1"></i><i class="blob b2"></i><i class="blob b3"></i></div>
-
-<header class="top glass">
+<header class="top">
   <a class="brand" href="#" id="brandLink">
     <div class="logo">AI</div>
     <strong>AI Business Team</strong>
@@ -48,7 +48,7 @@
           <a class="btn lg" href="#agentsSec" data-i18n="hero.cta2"></a>
         </div>
       </div>
-      <div class="login-card glass" id="loginCard">
+      <div class="login-card surface" id="loginCard">
         <h1 data-i18n="login.title"></h1>
         <p data-i18n="login.sub"></p>
         <label class="field"><span data-i18n="login.email"></span>
@@ -68,18 +68,18 @@
     <section class="block reveal">
       <div class="sec-head"><h2 data-i18n="how.title"></h2></div>
       <div class="cards three">
-        <div class="tile glass"><div class="num">1</div><h3 data-i18n="how.1.t"></h3><p data-i18n="how.1.d"></p></div>
-        <div class="tile glass"><div class="num">2</div><h3 data-i18n="how.2.t"></h3><p data-i18n="how.2.d"></p></div>
-        <div class="tile glass"><div class="num">3</div><h3 data-i18n="how.3.t"></h3><p data-i18n="how.3.d"></p></div>
+        <div class="tile surface"><div class="num">1</div><h3 data-i18n="how.1.t"></h3><p data-i18n="how.1.d"></p></div>
+        <div class="tile surface"><div class="num">2</div><h3 data-i18n="how.2.t"></h3><p data-i18n="how.2.d"></p></div>
+        <div class="tile surface"><div class="num">3</div><h3 data-i18n="how.3.t"></h3><p data-i18n="how.3.d"></p></div>
       </div>
     </section>
 
     <section class="block reveal">
       <div class="sec-head"><h2 data-i18n="why.title"></h2></div>
       <div class="cards three">
-        <div class="tile glass"><h3 data-i18n="why.1.t"></h3><p data-i18n="why.1.d"></p></div>
-        <div class="tile glass"><h3 data-i18n="why.2.t"></h3><p data-i18n="why.2.d"></p></div>
-        <div class="tile glass"><h3 data-i18n="why.3.t"></h3><p data-i18n="why.3.d"></p></div>
+        <div class="tile surface"><h3 data-i18n="why.1.t"></h3><p data-i18n="why.1.d"></p></div>
+        <div class="tile surface"><h3 data-i18n="why.2.t"></h3><p data-i18n="why.2.d"></p></div>
+        <div class="tile surface"><h3 data-i18n="why.3.t"></h3><p data-i18n="why.3.d"></p></div>
       </div>
     </section>
     <p class="foot-note" data-i18n="foot"></p>
@@ -87,7 +87,7 @@
 
   <!-- First login: set new password -->
   <section id="viewChange" class="view hidden">
-    <div class="card narrow glass">
+    <div class="card narrow surface">
       <h1 data-i18n="change.title"></h1>
       <p class="lead" data-i18n="change.sub"></p>
       <label class="field"><span data-i18n="change.cur"></span><input type="password" id="pwCur" autocomplete="current-password"></label>
@@ -99,7 +99,7 @@
 
   <!-- Groq key -->
   <section id="viewSetup" class="view hidden">
-    <div class="card narrow glass">
+    <div class="card narrow surface">
       <h1 data-i18n="setup.title"></h1>
       <ol class="steps">
         <li data-i18n-html="setup.s1"></li>
@@ -115,7 +115,7 @@
 
   <!-- Business profile -->
   <section id="viewProfile" class="view hidden">
-    <div class="card glass">
+    <div class="card surface">
       <h1 data-i18n="profile.title"></h1>
       <p class="lead" data-i18n="profile.sub"></p>
       <div class="grid" id="profileForm"></div>
@@ -130,11 +130,11 @@
   <!-- Agent chat -->
   <section id="viewChat" class="view hidden">
     <div class="chatwrap">
-      <div class="agenthead glass" id="agentHead"></div>
+      <div class="agenthead surface" id="agentHead"></div>
       <div id="starters" class="starters"></div>
       <div id="messages" class="messages" aria-live="polite"></div>
       <div id="attachments" class="attachments"></div>
-      <form id="composer" class="composer glass">
+      <form id="composer" class="composer surface">
         <label class="btn ghost small" data-i18n-title="chat.attach">📎
           <input type="file" id="fileInput" accept=".csv,.txt,.md,.tsv,.json,image/*" hidden>
         </label>
@@ -155,7 +155,7 @@
 
   <!-- Admin -->
   <section id="viewAdmin" class="view hidden">
-    <div class="card glass">
+    <div class="card surface">
       <h1 data-i18n="adm.title"></h1>
       <p class="lead" data-i18n="adm.sub"></p>
       <label class="field"><span data-i18n="adm.emails"></span>

@@ -39,7 +39,7 @@
     legal: '<svg viewBox="0 0 24 24" fill="none" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M12 22s8-4 8-10V5l-8-3-8 3v7c0 6 8 10 8 10z"/><polyline points="9 12 11 14 15 10"/></svg>',
     operations: '<svg viewBox="0 0 24 24" fill="none" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><rect x="8" y="2" width="8" height="4" rx="1"/><path d="M16 4h2a2 2 0 0 1 2 2v14a2 2 0 0 1-2 2H6a2 2 0 0 1-2-2V6a2 2 0 0 1 2-2h2"/><path d="M12 11h4M12 16h4M8 11h.01M8 16h.01"/></svg>'
   };
-  function iconTile(a) { var d = document.createElement("div"); d.className = "ico"; d.style.background = "linear-gradient(135deg," + a.color + "," + a.color + "cc)"; d.style.color = a.color; d.innerHTML = ICONS[a.id] || ""; return d; }
+  function iconTile(a) { var d = document.createElement("span"); d.className = "ico"; d.innerHTML = ICONS[a.id] || ""; return d; }
 
   // ---------- storage + state ----------
   var store = {
@@ -134,7 +134,7 @@
   function renderLanding() {
     var box = $("agentCards"); box.innerHTML = "";
     AGENTS.forEach(function (a) {
-      var c = document.createElement("div"); c.className = "tile glass";
+      var c = document.createElement("div"); c.className = "tile surface";
       c.appendChild(iconTile(a));
       var h = document.createElement("h3"); h.textContent = t("agent." + a.id);
       var p = document.createElement("p"); p.textContent = t("agent." + a.id + ".d");

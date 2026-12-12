@@ -8,7 +8,7 @@ const store = { get: async k => data.has(k) ? JSON.parse(data.get(k)) : null, se
 const mail = { send: async m => { console.log("[FAKE EMAIL]", m.to, "\n" + m.text); } };
 const env = { APP_SECRET: "dev-only-secret-".repeat(4), ADMIN_EMAIL: "admin@test.local", ADMIN_PASSWORD: "dev-admin-pass", SITE_URL: "http://localhost:5173" };
 const app = makeApp({ store, mail, env });
-const types = { ".html": "text/html; charset=utf-8", ".js": "text/javascript", ".css": "text/css" };
+const types = { ".html": "text/html; charset=utf-8", ".js": "text/javascript", ".css": "text/css", ".woff2": "font/woff2" };
 http.createServer(async (req, res) => {
   const p = decodeURIComponent(req.url.split("?")[0]);
   if (p.startsWith("/api/")) {

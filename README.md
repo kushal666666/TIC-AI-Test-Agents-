@@ -2,7 +2,7 @@
 
 ## What's new in v2
 - **Languages:** Telugu script, English and Tenglish. Switch in the header; your choice is remembered (first visit follows the browser: Telugu browsers start in Telugu, others in English). The agents also reply in the chosen language, and the chat has a "Reply in" override. Add or fix wording in `site/i18n.js`.
-- **Liquid-glass design** with a new landing page, smooth transitions and animated background. Respects "reduce motion" settings.
+- **Minimal design:** calm neutral colours, one ink colour, serif headings (Newsreader, Noto Serif Telugu) with Inter and Noto Sans Telugu for text, self-hosted fonts in `site/fonts`, flat surfaces and subtle fades only.
 - **Light / Dark / Auto theme** button in the header (Auto follows the device).
 - **Bulk add from Excel/CSV** in Admin: upload .xlsx or .csv, pick the sheet and the email column (auto-detected), preview, then add. It de-duplicates, skips invalid emails, and sends in batches of 5 with a progress bar. Old .xls files are not supported (Save As .xlsx).
 
