@@ -599,6 +599,19 @@
     $("setKey").placeholder = state.key ? t("set.keySaved") : "gsk_...";
   });
 
+  // ---------- brand typewriter ----------
+  (function typeBrand() {
+    var el = $("brandTw"), full = "Abhivruddhi AI", i = 0;
+    if (!el) return;
+    if (window.matchMedia && window.matchMedia("(prefers-reduced-motion: reduce)").matches) { el.textContent = full; return; }
+    function step() {
+      i++; el.textContent = full.slice(0, i);
+      if (i < full.length) setTimeout(step, 70 + Math.random() * 70);
+      else el.classList.add("done");
+    }
+    setTimeout(step, 350);
+  })();
+
   // ---------- init ----------
   window.I18N.setLang(window.I18N.lang, true);
   renderLanding(); syncThemeButton(); buildProfileForm(); observeReveal();
