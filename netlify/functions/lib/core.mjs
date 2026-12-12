@@ -114,9 +114,9 @@ export function makeApp({ store, mail, env, now = () => Date.now() }) {
   async function sendWelcome(to, pw, reset) {
     await mail.send({
       to,
-      subject: reset ? "Mee AI Business Team password reset" : "Mee AI Business Team access ready",
+      subject: reset ? "Mee Abhivruddhi AI password reset" : "Mee Abhivruddhi AI access ready",
       text:
-        "Namaste!\n\n" + (reset ? "Mee password reset chesamu.\n\n" : "Meeku AI Business Team (Marketing, Sales, Legal, Operations agents) access ichamu.\n\n") +
+        "Namaste!\n\n" + (reset ? "Mee password reset chesamu.\n\n" : "Meeku Abhivruddhi AI (Marketing, Sales, Legal, Operations agents) access ichamu.\n\n") +
         "Site: " + (env.SITE_URL || "(host ni adagandi)") + "\nEmail: " + to + "\nTemporary password: " + pw +
         "\n\nFirst login lo mee kosam kotha password pettukovali. Mee Groq API key tho start cheyandi.\n",
     });

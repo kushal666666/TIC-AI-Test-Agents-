@@ -1,5 +1,5 @@
 {
-  "name": "tic-ai-business-team",
+  "name": "abhivruddhi-ai",
   "private": true,
   "type": "module",
   "scripts": { "test": "node --test tests/", "build:agents": "node build-agents.cjs", "dev": "node dev-server.mjs" },

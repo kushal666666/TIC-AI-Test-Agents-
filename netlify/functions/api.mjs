@@ -22,7 +22,7 @@ function gmailMailer(env) {
     secure: true,
     auth: { user: env.GMAIL_USER, pass: env.GMAIL_APP_PASSWORD },
   });
-  return { send: ({ to, subject, text }) => t.sendMail({ from: `"AI Business Team" <${env.GMAIL_USER}>`, to, subject, text }) };
+  return { send: ({ to, subject, text }) => t.sendMail({ from: `"Abhivruddhi AI" <${env.GMAIL_USER}>`, to, subject, text }) };
 }
 
 export default async (req) => {

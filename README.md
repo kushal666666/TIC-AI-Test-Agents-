@@ -1,4 +1,4 @@
-# AI Team Website v2 (Netlify)
+# Abhivruddhi AI: website (Netlify)
 
 ## What's new in v2
 - **Languages:** Telugu script, English and Tenglish. Switch in the header; your choice is remembered (first visit follows the browser: Telugu browsers start in Telugu, others in English). The agents also reply in the chosen language, and the chat has a "Reply in" override. Add or fix wording in `site/i18n.js`.
